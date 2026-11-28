@@ -80,21 +80,43 @@ export async function PATCH(request: Request) {
       if (process.env.RESEND_API_KEY && updatedOrder) {
         try {
           const resend = new Resend(process.env.RESEND_API_KEY);
+          const fromEmail =
+            process.env.RESEND_FROM_EMAIL || "Evolution Body <onboarding@resend.dev>";
+
           const itemsArray =
             typeof updatedOrder.items === "string"
               ? JSON.parse(updatedOrder.items)
               : updatedOrder.items || [];
           const programNames = itemsArray.map((i: any) => i.name).join(", ");
 
+          const startStr = new Date().toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          });
+          const endStr = expiresAt.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          });
+
           await resend.emails.send({
-            from: "onboarding@resend.dev",
-            to: ["hristeski2@gmail.com"],
-            subject: `✅ Evolution Body Unlocked for ${updatedOrder.user_email}`,
+            from: fromEmail,
+            to: [updatedOrder.user_email],
+            bcc: ["hristeski2@gmail.com"],
+            subject: `✅ Payment Confirmed: ${programNames} Unlocked`,
             html: `
-              <div style="font-family: Arial, sans-serif; padding: 24px;">
-                <h2 style="color: #991b1b;">EVOLUTION BODY — PROGRAM UNLOCKED</h2>
-                <p>Клиентот <strong>${updatedOrder.user_email}</strong> е одобрен.</p>
-                <p>Отклучени програми: <strong>${programNames}</strong></p>
+              <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 28px; background: #fafaf9; border-radius: 16px; border: 1px solid #e7e5e4;">
+                <h2 style="color: #059669; margin: 0 0 12px;">PAYMENT CONFIRMED &amp; UNLOCKED</h2>
+                <p style="color: #1c1917; font-size: 14px;">Your payment has been verified and your plan is now active!</p>
+                <div style="background: #ffffff; border: 1px solid #e7e5e4; border-radius: 12px; padding: 16px; margin: 16px 0;">
+                  <p style="margin: 0 0 8px; font-size: 13px;"><strong>Program:</strong> ${programNames}</p>
+                  <p style="margin: 0 0 8px; font-size: 13px;"><strong>Active Period:</strong> ${startStr} — ${endStr} (3 Months)</p>
+                  <p style="margin: 0; font-size: 13px;"><strong>Amount Paid:</strong> $${updatedOrder.total_price}</p>
+                </div>
+                <a href="https://evolutionbody.fit/dashboard" style="display: inline-block; background: #1c1917; color: #ffffff; text-decoration: none; font-weight: bold; font-size: 12px; padding: 12px 22px; border-radius: 10px;">
+                  START YOUR PROGRAM
+                </a>
               </div>
             `,
           });

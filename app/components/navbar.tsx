@@ -260,7 +260,7 @@ export default function Navbar() {
                 href="/dashboard"
                 className="hidden md:inline-flex items-center gap-1.5 bg-red-800 text-white px-5 py-2.5 rounded-full text-[11px] font-black uppercase tracking-wider hover:bg-red-900 transition-all shadow-sm active:scale-95"
               >
-                My Hub
+                My Profile
                 <ArrowUpRight size={14} />
               </Link>
             )}
@@ -351,7 +351,7 @@ export default function Navbar() {
             >
               <span className="flex items-center gap-2.5">
                 <User size={16} />
-                My Hub &amp; Programs
+                My Profile &amp; Programs
               </span>
               <ArrowUpRight size={16} />
             </Link>

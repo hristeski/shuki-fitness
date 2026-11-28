@@ -1,7 +1,7 @@
 "use client";
 
 import { useCart } from "../context/CartContext";
-import { useUser } from "@clerk/nextjs";
+import { useUser, SignInButton } from "@clerk/nextjs";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -16,6 +16,8 @@ import {
   Lock,
   ArrowLeft,
   AlertCircle,
+  UserCheck,
+  ArrowRight,
 } from "lucide-react";
 
 type PaymentMethod = "card" | "bank" | "crypto";
@@ -23,10 +25,11 @@ type PaymentMethod = "card" | "bank" | "crypto";
 export default function CheckoutPage() {
   const {
     cartItems,
+    isCartLoaded,
     totalPrice,
     subtotal,
     discountAmount,
-    removeFromCart,
+    clearCart,
     appliedPromoCode,
     applyPromoCode,
     removePromoCode,
@@ -40,6 +43,7 @@ export default function CheckoutPage() {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
+  const [redirectPath, setRedirectPath] = useState("/dashboard?tab=programs");
   const [errorMessage, setErrorMessage] = useState("");
   const [duplicateItems, setDuplicateItems] = useState<string[]>([]);
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
@@ -47,10 +51,16 @@ export default function CheckoutPage() {
   const [promoInput, setPromoInput] = useState("");
   const [promoMessage, setPromoMessage] = useState({ type: "", text: "" });
 
+  // Автоматски redirect кон купената програма по успешно плаќање
   useEffect(() => {
-    if (isLoaded && !isSignedIn) router.push("/");
-  }, [isLoaded, isSignedIn, router]);
+    if (!orderSuccess) return;
+    const timer = setTimeout(() => {
+      router.push(redirectPath);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [orderSuccess, redirectPath, router]);
 
+  // Проверка на дупликат нарачки штом корисникот е најавен
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !user || cartItems.length === 0) return;
 
@@ -117,6 +127,13 @@ export default function CheckoutPage() {
       return;
     }
 
+    // Одреди на кој таб да го однесе веднаш по плаќањето
+    const onlyNutrition =
+      cartItems.length > 0 &&
+      cartItems.every((item) => item.id.toLowerCase().includes("nutrition"));
+    const targetTab = onlyNutrition ? "/dashboard?tab=nutrition" : "/dashboard?tab=programs";
+    setRedirectPath(targetTab);
+
     setIsProcessing(true);
     try {
       const formData = new FormData();
@@ -136,7 +153,7 @@ export default function CheckoutPage() {
         throw new Error(json.error || "Failed to submit order.");
       }
 
-      cartItems.forEach((item) => removeFromCart(item.id));
+      clearCart();
       setOrderSuccess(true);
     } catch (error: any) {
       console.error("Order error:", error?.message || error);
@@ -146,7 +163,7 @@ export default function CheckoutPage() {
     }
   };
 
-  if (!isLoaded) {
+  if (!isLoaded || !isCartLoaded) {
     return (
       <div className="min-h-screen bg-evo-surface flex items-center justify-center">
         <div className="w-10 h-10 border-4 border-stone-200 border-t-red-800 rounded-full animate-spin" />
@@ -163,14 +180,15 @@ export default function CheckoutPage() {
         <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tighter mb-3">
           Order <span className="text-red-800">Submitted</span>
         </h1>
-        <p className="text-stone-600 text-sm max-w-md mb-8">
-          We received your payment proof. Once verified by our team, your programs, nutrition, and Member Vault will unlock automatically.
+        <p className="text-stone-600 text-sm max-w-md mb-6">
+          We received your payment proof. Redirecting you directly to your
+          selected program in My Profile...
         </p>
         <Link
-          href="/dashboard"
-          className="bg-red-800 hover:bg-red-700 text-white font-black uppercase tracking-wider text-xs px-8 py-4 rounded-2xl transition-all shadow-lg"
+          href={redirectPath}
+          className="inline-flex items-center gap-2 bg-red-800 hover:bg-red-700 text-white font-black uppercase tracking-wider text-xs px-8 py-4 rounded-2xl transition-all shadow-lg"
         >
-          Go to My Vault
+          Go to My Profile Now <ArrowRight size={15} />
         </Link>
       </main>
     );
@@ -222,149 +240,182 @@ export default function CheckoutPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* LEFT: SIGN-IN GATE OR DIRECT PAYMENT FORM */}
           <div className="lg:col-span-7 bg-white border border-stone-200 rounded-3xl p-6 sm:p-9 shadow-sm">
             <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter mb-1">
               Secure <span className="text-red-800">Checkout</span>
             </h1>
-            <p className="text-xs font-bold text-stone-500 mb-8">
-              Account: {user?.primaryEmailAddress?.emailAddress}
-            </p>
 
-            <form onSubmit={handleSubmit} className="space-y-8">
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-widest text-stone-500 mb-3">
-                  1. Select Payment Method
+            {!isSignedIn ? (
+              <div className="mt-8 bg-stone-50 border border-stone-200 rounded-3xl p-6 sm:p-8 text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-red-800/10 text-red-800 flex items-center justify-center mx-auto">
+                  <UserCheck size={26} />
+                </div>
+                <div className="space-y-2 max-w-md mx-auto">
+                  <h2 className="text-xl font-black uppercase tracking-tight">
+                    Sign In to Complete Your Order
+                  </h2>
+                  <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                    Your selected plan is saved right here. Sign in or create a
+                    free account and you&apos;ll stay directly on this checkout
+                    page to finish payment.
+                  </p>
+                </div>
+
+                <SignInButton
+                  mode="modal"
+                  forceRedirectUrl="/checkout"
+                  fallbackRedirectUrl="/checkout"
+                >
+                  <button className="inline-flex items-center justify-center gap-2 bg-red-800 hover:bg-red-700 text-white font-black uppercase tracking-wider text-xs px-8 py-4 rounded-2xl transition-all shadow-lg shadow-red-900/25 cursor-pointer active:scale-95">
+                    Sign In &amp; Continue to Payment <ArrowRight size={15} />
+                  </button>
+                </SignInButton>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs font-bold text-stone-500 mb-8">
+                  Account: {user?.primaryEmailAddress?.emailAddress}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {paymentOptions.map((opt) => {
-                    const Icon = opt.icon;
-                    const active = selectedMethod === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedMethod(opt.id);
-                          setErrorMessage("");
-                        }}
-                        className={`p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col gap-2 ${
-                          active
-                            ? "border-red-800 bg-red-50/50 shadow-sm"
-                            : "border-stone-200 bg-stone-50 hover:border-stone-300"
+
+                <form onSubmit={handleSubmit} className="space-y-8">
+                  <div>
+                    <p className="text-[11px] font-black uppercase tracking-widest text-stone-500 mb-3">
+                      1. Select Payment Method
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {paymentOptions.map((opt) => {
+                        const Icon = opt.icon;
+                        const active = selectedMethod === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedMethod(opt.id);
+                              setErrorMessage("");
+                            }}
+                            className={`p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col gap-2 ${
+                              active
+                                ? "border-red-800 bg-red-50/50 shadow-sm"
+                                : "border-stone-200 bg-stone-50 hover:border-stone-300"
+                            }`}
+                          >
+                            <Icon size={20} className={active ? "text-red-800" : "text-stone-500"} />
+                            <div>
+                              <p className="text-xs font-black uppercase text-stone-950">{opt.name}</p>
+                              <p className="text-[10px] font-bold text-stone-500">{opt.desc}</p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 space-y-2.5 text-xs">
+                    {selectedMethod === "card" && (
+                      <div className="space-y-2">
+                        <p className="font-black uppercase text-red-800 text-[11px]">
+                          Instant Card Payment (Visa / Mastercard)
+                        </p>
+                        <p className="text-stone-600 leading-relaxed">
+                          Card checkout connects directly to Stripe / CaSys for instant automatic unlock in My Profile.
+                        </p>
+                      </div>
+                    )}
+
+                    {selectedMethod === "bank" && (
+                      <div className="space-y-2 font-mono">
+                        <p className="font-sans font-black uppercase text-red-800 text-[11px] mb-2">
+                          Bank Transfer / Трансакциска сметка
+                        </p>
+                        <p><span className="text-stone-500">Bank:</span> NLB Banka AD Skopje</p>
+                        <p><span className="text-stone-500">Recipient:</span> Evolution Body / Andrej Angjeleski</p>
+                        <p><span className="text-stone-500">Account / IBAN:</span> MK07 2100 0000 0000 000</p>
+                        <p><span className="text-stone-500">Amount:</span> <strong className="text-stone-950">{convert(totalPrice)}</strong></p>
+                      </div>
+                    )}
+
+                    {selectedMethod === "crypto" && (
+                      <div className="space-y-2 font-mono">
+                        <p className="font-sans font-black uppercase text-red-800 text-[11px] mb-2">
+                          Crypto Payment (USDT TRC20)
+                        </p>
+                        <p><span className="text-stone-500">Network:</span> Tron (TRC20)</p>
+                        <p className="bg-white border border-stone-200 p-3 rounded-xl break-all font-bold text-stone-950">
+                          TXYZ1234567890ABCDEFGHIJKLMNOPQRST
+                        </p>
+                        <p className="font-sans text-[11px] text-red-700 font-bold">
+                          * Send exactly {convert(totalPrice)} equivalent in USDT.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedMethod !== "card" && (
+                    <div>
+                      <p className="text-[11px] font-black uppercase tracking-widest text-stone-500 mb-3">
+                        2. Upload Payment Proof (Required)
+                      </p>
+                      <label
+                        className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
+                          proofFile
+                            ? "border-emerald-500 bg-emerald-50/40"
+                            : "border-stone-300 hover:border-red-800 bg-stone-50"
                         }`}
                       >
-                        <Icon size={20} className={active ? "text-red-800" : "text-stone-500"} />
-                        <div>
-                          <p className="text-xs font-black uppercase text-stone-950">{opt.name}</p>
-                          <p className="text-[10px] font-bold text-stone-500">{opt.desc}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        <Upload
+                          size={22}
+                          className={proofFile ? "text-emerald-600 mb-2" : "text-stone-400 mb-2"}
+                        />
+                        <p className="text-xs font-black uppercase text-stone-700 px-4 text-center">
+                          {proofFile ? proofFile.name : "Click to upload receipt (PNG, JPG, PDF)"}
+                        </p>
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={(e) => {
+                            setProofFile(e.target.files?.[0] || null);
+                            setErrorMessage("");
+                          }}
+                          className="hidden"
+                          required
+                        />
+                      </label>
+                    </div>
+                  )}
 
-              <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 space-y-2.5 text-xs">
-                {selectedMethod === "card" && (
-                  <div className="space-y-2">
-                    <p className="font-black uppercase text-red-800 text-[11px]">
-                      Instant Card Payment (Visa / Mastercard)
-                    </p>
-                    <p className="text-stone-600 leading-relaxed">
-                      Card checkout connects directly to Stripe / CaSys for instant automatic Vault unlock.
-                    </p>
-                  </div>
-                )}
+                  {errorMessage && (
+                    <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 text-red-800 text-xs font-bold rounded-xl p-3.5">
+                      <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
 
-                {selectedMethod === "bank" && (
-                  <div className="space-y-2 font-mono">
-                    <p className="font-sans font-black uppercase text-red-800 text-[11px] mb-2">
-                      Bank Transfer / Трансакциска сметка
-                    </p>
-                    <p><span className="text-stone-500">Bank:</span> NLB Banka AD Skopje</p>
-                    <p><span className="text-stone-500">Recipient:</span> Evolution Body / Andrej Angjeleski</p>
-                    <p><span className="text-stone-500">Account / IBAN:</span> MK07 2100 0000 0000 000</p>
-                    <p><span className="text-stone-500">Amount:</span> <strong className="text-stone-950">{convert(totalPrice)}</strong></p>
-                  </div>
-                )}
-
-                {selectedMethod === "crypto" && (
-                  <div className="space-y-2 font-mono">
-                    <p className="font-sans font-black uppercase text-red-800 text-[11px] mb-2">
-                      Crypto Payment (USDT TRC20)
-                    </p>
-                    <p><span className="text-stone-500">Network:</span> Tron (TRC20)</p>
-                    <p className="bg-white border border-stone-200 p-3 rounded-xl break-all font-bold text-stone-950">
-                      TXYZ1234567890ABCDEFGHIJKLMNOPQRST
-                    </p>
-                    <p className="font-sans text-[11px] text-red-700 font-bold">
-                      * Send exactly {convert(totalPrice)} equivalent in USDT.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {selectedMethod !== "card" && (
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-widest text-stone-500 mb-3">
-                    2. Upload Payment Proof (Required)
-                  </p>
-                  <label
-                    className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-2xl cursor-pointer transition-all ${
-                      proofFile
-                        ? "border-emerald-500 bg-emerald-50/40"
-                        : "border-stone-300 hover:border-red-800 bg-stone-50"
+                  <button
+                    type="submit"
+                    disabled={!canSubmit}
+                    className={`w-full font-black uppercase tracking-wider text-xs py-4 rounded-2xl transition-all shadow-lg cursor-pointer ${
+                      !canSubmit
+                        ? "bg-stone-200 text-stone-400 cursor-not-allowed shadow-none"
+                        : "bg-red-800 hover:bg-red-700 text-white shadow-red-900/20 active:scale-[0.98]"
                     }`}
                   >
-                    <Upload
-                      size={22}
-                      className={proofFile ? "text-emerald-600 mb-2" : "text-stone-400 mb-2"}
-                    />
-                    <p className="text-xs font-black uppercase text-stone-700 px-4 text-center">
-                      {proofFile ? proofFile.name : "Click to upload receipt (PNG, JPG, PDF)"}
-                    </p>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => {
-                        setProofFile(e.target.files?.[0] || null);
-                        setErrorMessage("");
-                      }}
-                      className="hidden"
-                      required
-                    />
-                  </label>
-                </div>
-              )}
-
-              {errorMessage && (
-                <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 text-red-800 text-xs font-bold rounded-xl p-3.5">
-                  <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                className={`w-full font-black uppercase tracking-wider text-xs py-4 rounded-2xl transition-all shadow-lg cursor-pointer ${
-                  !canSubmit
-                    ? "bg-stone-200 text-stone-400 cursor-not-allowed shadow-none"
-                    : "bg-red-800 hover:bg-red-700 text-white shadow-red-900/20 active:scale-[0.98]"
-                }`}
-              >
-                {isProcessing
-                  ? "Uploading & Submitting..."
-                  : selectedMethod === "card"
-                  ? `Pay ${convert(totalPrice)} by Card`
-                  : "Submit Order & Proof"}
-              </button>
-            </form>
+                    {isProcessing
+                      ? "Uploading & Submitting..."
+                      : selectedMethod === "card"
+                      ? `Pay ${convert(totalPrice)} by Card`
+                      : "Submit Order & Proof"}
+                  </button>
+                </form>
+              </>
+            )}
           </div>
 
+          {/* RIGHT: ORDER SUMMARY (ALWAYS VISIBLE EVEN BEFORE SIGN IN) */}
           <div className="lg:col-span-5 bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 shadow-sm lg:sticky lg:top-24">
             <h2 className="text-sm font-black uppercase tracking-wider pb-4 mb-5 border-b border-stone-100">
-              Order Summary
+              Your Selected Plan
             </h2>
 
             <div className="space-y-4 mb-6">
@@ -454,4 +505,4 @@ export default function CheckoutPage() {
       </div>
     </main>
   );
-}
+} 

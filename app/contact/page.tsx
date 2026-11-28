@@ -1,6 +1,7 @@
 "use client";
 
 import ScrollReveal from "../components/ScrollReveal";
+import { SITE_CONFIG } from "@/utils/siteConfig";
 import {
   Mail,
   MapPin,
@@ -9,28 +10,21 @@ import {
   MessageSquare,
 } from "lucide-react";
 
-const PHONE_RAW = "38977852645";
-const PHONE_DISPLAY = "+389 77 852 645";
-const BUSINESS_EMAIL = "contact@evolutionbody.fit";
-const INSTAGRAM_HANDLE = "@angjeleskiandrej";
-const INSTAGRAM_URL = "https://www.instagram.com/angjeleskiandrej/";
-
 export default function ContactPage() {
   return (
     <main className="min-h-screen bg-evo-surface text-stone-950 overflow-x-clip pb-24 lg:pb-20">
-      {/* 1. CLEAN LIGHT EDITORIAL HEADER */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 md:pt-16 pb-10">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-stone-200/90 pb-8">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-stone-200 shadow-sm text-[11px] font-black uppercase tracking-widest text-red-800">
-              <MessageSquare size={13} /> Evolution Body Support
+              <MessageSquare size={13} /> {SITE_CONFIG.name} Support
             </div>
             <h1 className="text-4xl sm:text-6xl font-black uppercase tracking-tighter leading-[0.92]">
               Get In <span className="text-red-800">Touch.</span>
             </h1>
             <p className="text-stone-600 text-sm sm:text-base max-w-lg font-medium pt-1">
-              Choose your preferred platform below to reach Coach Andrej
-              Angjeleski directly.
+              Choose your preferred platform below to reach Coach{" "}
+              {SITE_CONFIG.coach} directly.
             </p>
           </div>
 
@@ -43,12 +37,11 @@ export default function ContactPage() {
         </div>
       </section>
 
-      {/* 2. 4 COLOR-CODED DIRECT CONTACT CARDS (2x2 GRID) */}
       <ScrollReveal className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
           {/* 1. WHATSAPP CARD (GREEN) */}
           <a
-            href={`https://wa.me/${PHONE_RAW}?text=${encodeURIComponent(
+            href={`https://wa.me/${SITE_CONFIG.phoneRaw}?text=${encodeURIComponent(
               "Hi Andrej, I have a question about Evolution Body!"
             )}`}
             target="_blank"
@@ -70,7 +63,7 @@ export default function ContactPage() {
                     WhatsApp
                   </h2>
                   <p className="text-xs text-stone-400 mt-0.5 truncate">
-                    {PHONE_DISPLAY}
+                    {SITE_CONFIG.phoneDisplay}
                   </p>
                 </div>
               </div>
@@ -83,7 +76,7 @@ export default function ContactPage() {
 
           {/* 2. VIBER CARD (PURPLE) */}
           <a
-            href={`viber://chat?number=%2B${PHONE_RAW}`}
+            href={`viber://chat?number=%2B${SITE_CONFIG.phoneRaw}`}
             className="group block bg-stone-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-stone-800 hover:border-[#7360F2]/70 hover:-translate-y-1 transition-all duration-300"
           >
             <div className="flex items-center justify-between gap-4">
@@ -101,7 +94,7 @@ export default function ContactPage() {
                     Viber
                   </h2>
                   <p className="text-xs text-stone-400 mt-0.5 truncate">
-                    {PHONE_DISPLAY}
+                    {SITE_CONFIG.phoneDisplay}
                   </p>
                 </div>
               </div>
@@ -114,7 +107,7 @@ export default function ContactPage() {
 
           {/* 3. INSTAGRAM CARD (PINK / MAGENTA) */}
           <a
-            href={INSTAGRAM_URL}
+            href={SITE_CONFIG.instagramUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="group block bg-stone-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-stone-800 hover:border-[#E1306C]/70 hover:-translate-y-1 transition-all duration-300"
@@ -134,7 +127,7 @@ export default function ContactPage() {
                     Instagram
                   </h2>
                   <p className="text-xs text-stone-400 mt-0.5 truncate">
-                    {INSTAGRAM_HANDLE}
+                    {SITE_CONFIG.instagramHandle}
                   </p>
                 </div>
               </div>
@@ -147,7 +140,7 @@ export default function ContactPage() {
 
           {/* 4. BUSINESS EMAIL CARD (CRIMSON RED) */}
           <a
-            href={`mailto:${BUSINESS_EMAIL}?subject=${encodeURIComponent(
+            href={`mailto:${SITE_CONFIG.email}?subject=${encodeURIComponent(
               "Evolution Body Inquiry"
             )}`}
             className="group block bg-stone-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-stone-800 hover:border-red-600/70 hover:-translate-y-1 transition-all duration-300"
@@ -165,7 +158,7 @@ export default function ContactPage() {
                     Email
                   </h2>
                   <p className="text-xs text-stone-400 mt-0.5 truncate">
-                    {BUSINESS_EMAIL}
+                    {SITE_CONFIG.email}
                   </p>
                 </div>
               </div>
@@ -177,7 +170,6 @@ export default function ContactPage() {
           </a>
         </div>
 
-        {/* LOCATION BAR */}
         <div className="mt-6 bg-white border border-stone-200/90 rounded-2xl px-5 py-4 shadow-sm flex items-center justify-center gap-2.5 text-xs font-bold text-stone-600">
           <MapPin size={16} className="text-red-800 flex-shrink-0" />
           <span>Skopje, North Macedonia • Online Coaching Worldwide</span>

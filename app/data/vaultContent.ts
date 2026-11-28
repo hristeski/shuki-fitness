@@ -18,6 +18,13 @@ export type WorkoutSession = {
 };
 
 export type WeeklyFreq = "4x" | "3x" | "2x";
+export type ProgramTrack = "beginner" | "advanced" | "home";
+
+export const PROGRAM_TRACK_LABELS: Record<ProgramTrack, string> = {
+  beginner: "Beginner Gym Plan",
+  advanced: "Advanced Gym Plan",
+  home: "Home Workout Plan",
+};
 
 export const WEEK_DAYS = [
   { index: 0, short: "Mon", full: "Monday" },
@@ -29,197 +36,381 @@ export const WEEK_DAYS = [
   { index: 6, short: "Sun", full: "Sunday" },
 ] as const;
 
-export const WORKOUT_LIBRARY: Record<string, WorkoutSession> = {
-  upperPush: {
-    id: "upper-push",
-    title: "Upper Body Push",
-    focus: "Chest • Shoulders • Triceps",
-    duration: "55 min",
+// 1. BEGINNER GYM SESSIONS
+const BEGINNER_SESSIONS: Record<string, WorkoutSession> = {
+  day1: {
+    id: "beg-upper-a",
+    title: "Beginner Upper Body Foundation",
+    focus: "Chest • Back • Shoulders",
+    duration: "45 min",
     exercises: [
       {
-        id: "push-1",
-        name: "Incline Dumbbell Press",
-        sets: "4",
-        reps: "8–10",
-        rest: "90s",
-        restSeconds: 90,
-        muscleGroup: "Chest",
-        videoUrl: "https://www.muscleandstrength.com/exercises/incline-dumbbell-bench-press.html",
-      },
-      {
-        id: "push-2",
-        name: "Flat Barbell Bench Press",
+        id: "b1-1",
+        name: "Machine Chest Press",
         sets: "3",
-        reps: "8–12",
-        rest: "90s",
-        restSeconds: 90,
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Chest",
-        videoUrl: "https://www.muscleandstrength.com/exercises/barbell-bench-press.html",
+        videoUrl: "https://www.muscleandstrength.com/exercises/seated-machine-chest-press.html",
       },
       {
-        id: "push-3",
-        name: "Dumbbell Lateral Raises",
-        sets: "4",
-        reps: "12–15",
-        rest: "60s",
-        restSeconds: 60,
+        id: "b1-2",
+        name: "Lat Pulldown (Neutral Grip)",
+        sets: "3",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Back",
+        videoUrl: "https://www.muscleandstrength.com/exercises/lat-pull-down.html",
+      },
+      {
+        id: "b1-3",
+        name: "Seated Dumbbell Shoulder Press",
+        sets: "3",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Shoulders",
-        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-lateral-raise.html",
+        videoUrl: "https://www.muscleandstrength.com/exercises/seated-dumbbell-press.html",
       },
       {
-        id: "push-4",
+        id: "b1-4",
         name: "Cable Tricep Pushdowns",
         sets: "3",
         reps: "12–15",
-        rest: "60s",
-        restSeconds: 60,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Triceps",
         videoUrl: "https://www.muscleandstrength.com/exercises/tricep-rope-pushdown.html",
       },
     ],
   },
+  day2: {
+    id: "beg-lower-a",
+    title: "Beginner Lower Body & Core",
+    focus: "Quads • Glutes • Abs",
+    duration: "50 min",
+    exercises: [
+      {
+        id: "b2-1",
+        name: "Goblet Squat",
+        sets: "3",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Quads",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-goblet-squat.html",
+      },
+      {
+        id: "b2-2",
+        name: "Leg Press Machine",
+        sets: "3",
+        reps: "12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Legs",
+        videoUrl: "https://www.muscleandstrength.com/exercises/45-degree-leg-press.html",
+      },
+      {
+        id: "b2-3",
+        name: "Seated Leg Curl",
+        sets: "3",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Hamstrings",
+        videoUrl: "https://www.muscleandstrength.com/exercises/seated-leg-curl.html",
+      },
+      {
+        id: "b2-4",
+        name: "Plank Hold",
+        sets: "3",
+        reps: "45 sec",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Core",
+        videoUrl: "https://www.muscleandstrength.com/exercises/hover.html",
+      },
+    ],
+  },
+  day3: {
+    id: "beg-upper-b",
+    title: "Beginner Push & Pull Balance",
+    focus: "Back • Chest • Arms",
+    duration: "45 min",
+    exercises: [
+      {
+        id: "b3-1",
+        name: "Incline Dumbbell Press",
+        sets: "3",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Chest",
+        videoUrl: "https://www.muscleandstrength.com/exercises/incline-dumbbell-bench-press.html",
+      },
+      {
+        id: "b3-2",
+        name: "Seated Cable Row",
+        sets: "3",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Back",
+        videoUrl: "https://www.muscleandstrength.com/exercises/seated-row.html",
+      },
+      {
+        id: "b3-3",
+        name: "Dumbbell Lateral Raises",
+        sets: "3",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Shoulders",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-lateral-raise.html",
+      },
+      {
+        id: "b3-4",
+        name: "Dumbbell Bicep Curls",
+        sets: "3",
+        reps: "12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Biceps",
+        videoUrl: "https://www.muscleandstrength.com/exercises/standing-dumbbell-curl.html",
+      },
+    ],
+  },
+  day4: {
+    id: "beg-full",
+    title: "Beginner Full Body Conditioning",
+    focus: "Glutes • Back • Conditioning",
+    duration: "45 min",
+    exercises: [
+      {
+        id: "b4-1",
+        name: "Dumbbell Romanian Deadlift",
+        sets: "3",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Hamstrings",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-romanian-deadlift.html",
+      },
+      {
+        id: "b4-2",
+        name: "Walking Dumbbell Lunges",
+        sets: "3",
+        reps: "10 / leg",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Glutes",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-lunge.html",
+      },
+      {
+        id: "b4-3",
+        name: "Face Pulls",
+        sets: "3",
+        reps: "15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Rear Delts",
+        videoUrl: "https://www.muscleandstrength.com/exercises/face-pull.html",
+      },
+    ],
+  },
+};
 
-  lowerPower: {
-    id: "lower-power",
-    title: "Lower Body Power",
-    focus: "Quads • Glutes • Hamstrings",
+// 2. ADVANCED GYM SESSIONS
+const ADVANCED_SESSIONS: Record<string, WorkoutSession> = {
+  day1: {
+    id: "adv-push",
+    title: "Advanced Upper Push Hypertrophy",
+    focus: "Chest • Shoulders • Triceps",
     duration: "60 min",
     exercises: [
       {
-        id: "lower-1",
+        id: "a1-1",
+        name: "Incline Dumbbell Press",
+        sets: "4",
+        reps: "8–10",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Chest",
+        videoUrl: "https://www.muscleandstrength.com/exercises/incline-dumbbell-bench-press.html",
+      },
+      {
+        id: "a1-2",
+        name: "Flat Barbell Bench Press",
+        sets: "4",
+        reps: "6–8",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Chest",
+        videoUrl: "https://www.muscleandstrength.com/exercises/barbell-bench-press.html",
+      },
+      {
+        id: "a1-3",
+        name: "Dumbbell Lateral Raises (Drop Set)",
+        sets: "4",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Shoulders",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-lateral-raise.html",
+      },
+      {
+        id: "a1-4",
+        name: "Overhead Cable Tricep Extension",
+        sets: "4",
+        reps: "10–12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Triceps",
+        videoUrl: "https://www.muscleandstrength.com/exercises/overhead-rope-tricep-extension.html",
+      },
+    ],
+  },
+  day2: {
+    id: "adv-lower",
+    title: "Advanced Lower Body Power",
+    focus: "Quads • Glutes • Hamstrings",
+    duration: "65 min",
+    exercises: [
+      {
+        id: "a2-1",
         name: "Barbell Back Squat",
         sets: "4",
         reps: "6–8",
-        rest: "120s",
+        rest: "2 min",
         restSeconds: 120,
         muscleGroup: "Quads",
         videoUrl: "https://www.muscleandstrength.com/exercises/squat.html",
       },
       {
-        id: "lower-2",
+        id: "a2-2",
         name: "Romanian Deadlift (RDL)",
         sets: "4",
-        reps: "10–12",
-        rest: "90s",
-        restSeconds: 90,
+        reps: "8–10",
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Hamstrings",
         videoUrl: "https://www.muscleandstrength.com/exercises/romanian-deadlift.html",
       },
       {
-        id: "lower-3",
+        id: "a2-3",
         name: "Bulgarian Split Squats",
-        sets: "3",
+        sets: "4",
         reps: "10 / leg",
-        rest: "75s",
-        restSeconds: 75,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Glutes",
         videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-split-squat.html",
       },
       {
-        id: "lower-4",
+        id: "a2-4",
         name: "Standing Calf Raises",
         sets: "4",
         reps: "15–20",
-        rest: "45s",
-        restSeconds: 45,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Calves",
         videoUrl: "https://www.muscleandstrength.com/exercises/standing-calf-raise.html",
       },
     ],
   },
-
-  upperPull: {
-    id: "upper-pull",
-    title: "Upper Body Pull",
+  day3: {
+    id: "adv-pull",
+    title: "Advanced Upper Pull & Arms",
     focus: "Back • Rear Delts • Biceps",
-    duration: "55 min",
+    duration: "60 min",
     exercises: [
       {
-        id: "pull-1",
-        name: "Lat Pulldown (Wide Grip)",
+        id: "a3-1",
+        name: "Wide-Grip Lat Pulldown",
         sets: "4",
-        reps: "10–12",
-        rest: "90s",
-        restSeconds: 90,
+        reps: "8–10",
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Back",
         videoUrl: "https://www.muscleandstrength.com/exercises/lat-pull-down.html",
       },
       {
-        id: "pull-2",
-        name: "Seated Cable Row",
+        id: "a3-2",
+        name: "Seated Cable Row (Heavy)",
         sets: "4",
-        reps: "10–12",
-        rest: "90s",
-        restSeconds: 90,
+        reps: "8–10",
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Back",
         videoUrl: "https://www.muscleandstrength.com/exercises/seated-row.html",
       },
       {
-        id: "pull-3",
+        id: "a3-3",
         name: "Face Pulls",
-        sets: "3",
+        sets: "4",
         reps: "15",
-        rest: "60s",
-        restSeconds: 60,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Rear Delts",
         videoUrl: "https://www.muscleandstrength.com/exercises/face-pull.html",
       },
       {
-        id: "pull-4",
+        id: "a3-4",
         name: "EZ-Bar Bicep Curls",
-        sets: "3",
+        sets: "4",
         reps: "10–12",
-        rest: "60s",
-        restSeconds: 60,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Biceps",
         videoUrl: "https://www.muscleandstrength.com/exercises/ez-bar-curl.html",
       },
     ],
   },
-
-  fullBody: {
-    id: "full-body",
-    title: "Full Body & Core",
-    focus: "Conditioning • Abs • Weak Points",
-    duration: "50 min",
+  day4: {
+    id: "adv-full",
+    title: "Advanced Aesthetics & Weak Points",
+    focus: "Delts • Glutes • Core",
+    duration: "55 min",
     exercises: [
       {
-        id: "full-1",
-        name: "Dumbbell Shoulder Press",
-        sets: "3",
-        reps: "10–12",
-        rest: "75s",
-        restSeconds: 75,
+        id: "a4-1",
+        name: "Seated Dumbbell Shoulder Press",
+        sets: "4",
+        reps: "8–10",
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Shoulders",
         videoUrl: "https://www.muscleandstrength.com/exercises/seated-dumbbell-press.html",
       },
       {
-        id: "full-2",
+        id: "a4-2",
         name: "Walking Dumbbell Lunges",
         sets: "3",
         reps: "12 / leg",
-        rest: "75s",
-        restSeconds: 75,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Legs",
         videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-lunge.html",
       },
       {
-        id: "full-3",
-        name: "Dumbbell Row (Single Arm)",
-        sets: "3",
+        id: "a4-3",
+        name: "Single-Arm Dumbbell Row",
+        sets: "4",
         reps: "10 / side",
-        rest: "60s",
-        restSeconds: 60,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Back",
         videoUrl: "https://www.muscleandstrength.com/exercises/one-arm-dumbbell-row.html",
       },
       {
-        id: "full-4",
+        id: "a4-4",
         name: "Hanging Leg Raises",
         sets: "4",
         reps: "12–15",
-        rest: "60s",
-        restSeconds: 60,
+        rest: "2 min",
+        restSeconds: 120,
         muscleGroup: "Core",
         videoUrl: "https://www.muscleandstrength.com/exercises/hanging-leg-raise.html",
       },
@@ -227,38 +418,234 @@ export const WORKOUT_LIBRARY: Record<string, WorkoutSession> = {
   },
 };
 
-// 0 = Monday, 1 = Tuesday, 2 = Wednesday, 3 = Thursday, 4 = Friday, 5 = Saturday, 6 = Sunday
-export const WEEKLY_SCHEDULES: Record<WeeklyFreq, Record<number, WorkoutSession | null>> = {
-  // 4x (Default): Одмор во Среда (2), Петок (4) и Недела (6)
-  "4x": {
-    0: WORKOUT_LIBRARY.upperPush,  // Monday
-    1: WORKOUT_LIBRARY.lowerPower, // Tuesday
-    2: null,                       // Wednesday (Rest)
-    3: WORKOUT_LIBRARY.upperPull,  // Thursday
-    4: null,                       // Friday (Rest)
-    5: WORKOUT_LIBRARY.fullBody,   // Saturday
-    6: null,                       // Sunday (Rest)
+// 3. HOME WORKOUT SESSIONS
+const HOME_SESSIONS: Record<string, WorkoutSession> = {
+  day1: {
+    id: "home-upper",
+    title: "Home Upper Body Sculpt",
+    focus: "Chest • Shoulders • Arms",
+    duration: "40 min",
+    exercises: [
+      {
+        id: "h1-1",
+        name: "Push-Ups (Standard or Incline)",
+        sets: "4",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Chest",
+        videoUrl: "https://www.muscleandstrength.com/exercises/push-up.html",
+      },
+      {
+        id: "h1-2",
+        name: "Dumbbell Floor Press",
+        sets: "3",
+        reps: "12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Chest",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-floor-press.html",
+      },
+      {
+        id: "h1-3",
+        name: "Standing Dumbbell Shoulder Press",
+        sets: "3",
+        reps: "12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Shoulders",
+        videoUrl: "https://www.muscleandstrength.com/exercises/standing-dumbbell-press.html",
+      },
+      {
+        id: "h1-4",
+        name: "Dumbbell Lateral Raises",
+        sets: "3",
+        reps: "15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Shoulders",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-lateral-raise.html",
+      },
+    ],
   },
-  // 3x (ако нема време): Понеделник (0), Среда (2) и Петок (4)
-  "3x": {
-    0: WORKOUT_LIBRARY.upperPush,  // Monday
-    1: null,                       // Tuesday (Rest)
-    2: WORKOUT_LIBRARY.lowerPower, // Wednesday
-    3: null,                       // Thursday (Rest)
-    4: WORKOUT_LIBRARY.upperPull,  // Friday
-    5: null,                       // Saturday (Rest)
-    6: null,                       // Sunday (Rest)
+  day2: {
+    id: "home-lower",
+    title: "Home Lower Body & Glutes",
+    focus: "Quads • Glutes • Hamstrings",
+    duration: "45 min",
+    exercises: [
+      {
+        id: "h2-1",
+        name: "Dumbbell Goblet Squat",
+        sets: "4",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Quads",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-goblet-squat.html",
+      },
+      {
+        id: "h2-2",
+        name: "Bulgarian Split Squats (Chair/Couch)",
+        sets: "3",
+        reps: "10 / leg",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Glutes",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-split-squat.html",
+      },
+      {
+        id: "h2-3",
+        name: "Dumbbell Romanian Deadlift",
+        sets: "4",
+        reps: "12",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Hamstrings",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-romanian-deadlift.html",
+      },
+      {
+        id: "h2-4",
+        name: "Glute Bridges",
+        sets: "4",
+        reps: "15–20",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Glutes",
+        videoUrl: "https://www.muscleandstrength.com/exercises/glute-bridge.html",
+      },
+    ],
   },
-  // 2x: Понеделник (0) и Четврток (3)
-  "2x": {
-    0: WORKOUT_LIBRARY.upperPush,  // Monday
-    1: null,                       // Tuesday (Rest)
-    2: null,                       // Wednesday (Rest)
-    3: WORKOUT_LIBRARY.lowerPower, // Thursday
-    4: null,                       // Friday (Rest)
-    5: null,                       // Saturday (Rest)
-    6: null,                       // Sunday (Rest)
+  day3: {
+    id: "home-back-arms",
+    title: "Home Back & Arms Tone",
+    focus: "Back • Biceps • Triceps",
+    duration: "40 min",
+    exercises: [
+      {
+        id: "h3-1",
+        name: "Single-Arm Dumbbell Row",
+        sets: "4",
+        reps: "12 / side",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Back",
+        videoUrl: "https://www.muscleandstrength.com/exercises/one-arm-dumbbell-row.html",
+      },
+      {
+        id: "h3-2",
+        name: "Bent-Over Dumbbell Reverse Fly",
+        sets: "3",
+        reps: "15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Rear Delts",
+        videoUrl: "https://www.muscleandstrength.com/exercises/bent-over-dumbbell-reverse-fly.html",
+      },
+      {
+        id: "h3-3",
+        name: "Hammer Curls",
+        sets: "3",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Biceps",
+        videoUrl: "https://www.muscleandstrength.com/exercises/hammer-curl.html",
+      },
+      {
+        id: "h3-4",
+        name: "Chair Tricep Dips",
+        sets: "3",
+        reps: "12–15",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Triceps",
+        videoUrl: "https://www.muscleandstrength.com/exercises/bench-dips.html",
+      },
+    ],
   },
+  day4: {
+    id: "home-core-burn",
+    title: "Home Full Body & Core Burn",
+    focus: "Fat Loss • Abs • Conditioning",
+    duration: "35 min",
+    exercises: [
+      {
+        id: "h4-1",
+        name: "Reverse Lunges",
+        sets: "3",
+        reps: "12 / leg",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Legs",
+        videoUrl: "https://www.muscleandstrength.com/exercises/dumbbell-reverse-lunge.html",
+      },
+      {
+        id: "h4-2",
+        name: "Mountain Climbers",
+        sets: "4",
+        reps: "30 sec",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Conditioning",
+        videoUrl: "https://www.muscleandstrength.com/exercises/mountain-climber.html",
+      },
+      {
+        id: "h4-3",
+        name: "Plank Hold",
+        sets: "4",
+        reps: "45–60 sec",
+        rest: "2 min",
+        restSeconds: 120,
+        muscleGroup: "Core",
+        videoUrl: "https://www.muscleandstrength.com/exercises/hover.html",
+      },
+    ],
+  },
+};
+
+function buildSchedule(sessions: Record<string, WorkoutSession>): Record<WeeklyFreq, Record<number, WorkoutSession | null>> {
+  return {
+    // 4x Default: Одмор Среда (2), Петок (4), Недела (6)
+    "4x": {
+      0: sessions.day1,
+      1: sessions.day2,
+      2: null,
+      3: sessions.day3,
+      4: null,
+      5: sessions.day4,
+      6: null,
+    },
+    // 3x Busy: Понеделник (0), Среда (2), Петок (4)
+    "3x": {
+      0: sessions.day1,
+      1: null,
+      2: sessions.day2,
+      3: null,
+      4: sessions.day3,
+      5: null,
+      6: null,
+    },
+    // 2x Minimal: Вторник (1), Среда (2)
+    "2x": {
+      0: null,
+      1: sessions.day1,
+      2: sessions.day2,
+      3: null,
+      4: null,
+      5: null,
+      6: null,
+    },
+  };
+}
+
+export const PROGRAM_SCHEDULES: Record<
+  ProgramTrack,
+  Record<WeeklyFreq, Record<number, WorkoutSession | null>>
+> = {
+  beginner: buildSchedule(BEGINNER_SESSIONS),
+  advanced: buildSchedule(ADVANCED_SESSIONS),
+  home: buildSchedule(HOME_SESSIONS),
 };
 
 export const REST_DAY_HABITS = [
@@ -284,7 +671,9 @@ export type MealSlot = {
   options: MealOption[];
 };
 
-export const NUTRITION_PLANS_DATA: Record<"cutting" | "bulking" | "vegan", MealSlot[]> = {
+export type NutritionMode = "cutting" | "bulking" | "vegan";
+
+export const NUTRITION_PLANS_DATA: Record<NutritionMode, MealSlot[]> = {
   cutting: [
     {
       id: "c-m1",
@@ -358,7 +747,7 @@ export const NUTRITION_PLANS_DATA: Record<"cutting" | "bulking" | "vegan", MealS
       options: [
         {
           name: "Whey Shake & Green Apple",
-          ingredients: "1 scoop whey isolate + water + 1 medium green apple",
+          ingredients: "1 scoop whey isolate, cold water, 1 medium green apple",
           kcal: 215,
           protein: 27,
           carbs: 24,
@@ -382,7 +771,7 @@ export const NUTRITION_PLANS_DATA: Record<"cutting" | "bulking" | "vegan", MealS
       options: [
         {
           name: "Baked White Fish & Asparagus",
-          ingredients: "200g cod or sea bass, 150g boiled potatoes, grilled asparagus & garlic",
+          ingredients: "200g cod or sea bass, 150g boiled potatoes, grilled asparagus, garlic",
           kcal: 420,
           protein: 44,
           carbs: 34,
@@ -398,7 +787,7 @@ export const NUTRITION_PLANS_DATA: Record<"cutting" | "bulking" | "vegan", MealS
         },
         {
           name: "Crispy Air-Fryer Chicken Salad",
-          ingredients: "180g spiced chicken breast, arugula, avocado (40g), balsamic glaze",
+          ingredients: "180g spiced chicken breast, arugula, 40g avocado, balsamic glaze",
           kcal: 430,
           protein: 46,
           carbs: 18,

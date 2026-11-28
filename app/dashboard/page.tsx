@@ -8,10 +8,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCurrency } from "@/app/context/CurrencyContext";
 import {
   WEEK_DAYS,
-  WEEKLY_SCHEDULES,
+  PROGRAM_SCHEDULES,
+  PROGRAM_TRACK_LABELS,
   REST_DAY_HABITS,
   NUTRITION_PLANS_DATA,
   WeeklyFreq,
+  ProgramTrack,
+  NutritionMode,
 } from "../data/vaultContent";
 import {
   Download,
@@ -43,12 +46,29 @@ import {
   AlertTriangle,
   ChefHat,
   Check,
+  Bell,
+  BellRing,
+  X,
+  CalendarPlus,
 } from "lucide-react";
 
-const ALL_PROGRAMS = [
+type ProgramDef = {
+  id: string;
+  type: "training" | "nutrition" | "both";
+  track?: ProgramTrack;
+  nutritionKey?: NutritionMode;
+  altIds: string[];
+  name: string;
+  description: string;
+  image: string;
+  downloadPath: string;
+};
+
+const ALL_PROGRAMS: ProgramDef[] = [
   {
     id: "men-beginner",
     type: "training",
+    track: "beginner",
     altIds: ["beginner-program", "beginner-1", "men-beginner-2x", "men-beginner-3x", "men-beginner-4x"],
     name: "Men's Beginner Gym Plan",
     description: "8-Week Foundation Blueprint",
@@ -58,6 +78,7 @@ const ALL_PROGRAMS = [
   {
     id: "men-advanced",
     type: "training",
+    track: "advanced",
     altIds: ["advanced-program", "advanced-1", "men-advanced-2x", "men-advanced-3x", "men-advanced-4x"],
     name: "Men's Advanced Gym Plan",
     description: "8-Week Muscle Domination Plan",
@@ -67,6 +88,7 @@ const ALL_PROGRAMS = [
   {
     id: "women-beginner",
     type: "training",
+    track: "beginner",
     altIds: ["women-beginner-2x", "women-beginner-3x", "women-beginner-4x"],
     name: "Women's Beginner Gym Plan",
     description: "8-Week Toning & Conditioning",
@@ -76,6 +98,7 @@ const ALL_PROGRAMS = [
   {
     id: "women-advanced",
     type: "training",
+    track: "advanced",
     altIds: ["women-advanced-2x", "women-advanced-3x", "women-advanced-4x"],
     name: "Women's Advanced Gym Plan",
     description: "8-Week Sculpted Physique Plan",
@@ -85,6 +108,7 @@ const ALL_PROGRAMS = [
   {
     id: "men-home",
     type: "training",
+    track: "home",
     altIds: ["men-home-beginner-2x", "men-home-beginner-3x", "men-home-beginner-4x"],
     name: "Men's Home Workout Plan",
     description: "8-Week Home Bodyweight & Dumbbell",
@@ -94,6 +118,7 @@ const ALL_PROGRAMS = [
   {
     id: "women-home",
     type: "training",
+    track: "home",
     altIds: ["women-home-beginner-2x", "women-home-beginner-3x", "women-home-beginner-4x"],
     name: "Women's Home Sculpt Plan",
     description: "8-Week Home Training Program",
@@ -103,6 +128,7 @@ const ALL_PROGRAMS = [
   {
     id: "nutrition-bulking",
     type: "nutrition",
+    nutritionKey: "bulking",
     altIds: ["men-nutrition-bulking", "women-nutrition-bulking"],
     name: "Bulking Nutrition Plan",
     description: "Clean Muscle Surplus Guide",
@@ -112,6 +138,7 @@ const ALL_PROGRAMS = [
   {
     id: "nutrition-cutting",
     type: "nutrition",
+    nutritionKey: "cutting",
     altIds: ["men-nutrition-cutting", "women-nutrition-cutting"],
     name: "Cutting Nutrition Plan",
     description: "Shred & Definition Guide",
@@ -121,6 +148,7 @@ const ALL_PROGRAMS = [
   {
     id: "nutrition-vegan",
     type: "nutrition",
+    nutritionKey: "vegan",
     altIds: ["men-nutrition-vegan", "women-nutrition-vegan"],
     name: "Vegan Nutrition Plan",
     description: "100% Plant-Based Performance",
@@ -149,7 +177,7 @@ const ALL_PROGRAMS = [
 
 const ADMIN_EMAILS = ["getsurefixedgames@gmail.com", "smootyefects@gmail.com"];
 const WHATSAPP_NUMBER = "38977852645";
-const DEFAULT_REST_SECONDS = 120; // 2 минути
+const DEFAULT_REST_SECONDS = 120;
 
 type ProgramStatus = {
   status: string;
@@ -172,13 +200,13 @@ function DashboardContent() {
   const { convert } = useCurrency();
 
   const [todayIdx] = useState<number>(() => (new Date().getDay() + 6) % 7);
+  const [currentTimeMs] = useState(() => Date.now());
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(() => (new Date().getDay() + 6) % 7);
   const [nutritionDayIdx, setNutritionDayIdx] = useState<number>(() => (new Date().getDay() + 6) % 7);
 
-  // Автоматски дефинирано од купената програма (Men = сино, Women = розево)
   const [userGender, setUserGender] = useState<"men" | "women">("men");
-
   const [activeTab, setActiveTab] = useState<DashboardTab>("programs");
+  const [activeTrack, setActiveTrack] = useState<ProgramTrack>("beginner");
   const [weeklyFreq, setWeeklyFreq] = useState<WeeklyFreq>("4x");
   const [showReducedOptions, setShowReducedOptions] = useState(false);
 
@@ -190,12 +218,214 @@ function DashboardContent() {
   const [timerSeconds, setTimerSeconds] = useState<number>(DEFAULT_REST_SECONDS);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
 
-  const [nutritionMode, setNutritionMode] = useState<"cutting" | "bulking" | "vegan">("cutting");
+  const [nutritionMode, setNutritionMode] = useState<NutritionMode>("cutting");
   const [mealSwapIndex, setMealSwapIndex] = useState<Record<string, number>>({});
+
+  // Welcome notification (first visit after account creation)
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState(false);
+
+  // Daily workout reminder
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState("18:00");
+  const [reminderStatusMsg, setReminderStatusMsg] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+
+    let active = true;
+    const loadNotificationSettings = async () => {
+      await Promise.resolve();
+      if (!active) return;
+
+      try {
+        const welcomeKey = `evo_welcomed_${user.id}`;
+        if (!localStorage.getItem(welcomeKey)) {
+          const createdRecently =
+            user.createdAt &&
+            Date.now() - new Date(user.createdAt).getTime() < 24 * 60 * 60 * 1000;
+
+          if (createdRecently) {
+            setShowWelcomeBanner(true);
+            void fetch("/api/notifications/welcome", { method: "POST" })
+              .then(async (response) => {
+                if (!response.ok) {
+                  console.error(
+                    "Welcome notification request failed:",
+                    await response.text()
+                  );
+                }
+              })
+              .catch((error: unknown) => {
+                console.error("Welcome notification request failed:", error);
+              });
+          }
+          localStorage.setItem(welcomeKey, "1");
+        }
+
+        const savedReminder = localStorage.getItem(`evo_reminder_${user.id}`);
+        if (savedReminder) {
+          const parsed: unknown = JSON.parse(savedReminder);
+          if (typeof parsed === "object" && parsed !== null) {
+            if ("enabled" in parsed) setReminderEnabled(parsed.enabled === true);
+            if (
+              "time" in parsed &&
+              typeof parsed.time === "string" &&
+              /^\d{2}:\d{2}$/.test(parsed.time)
+            ) {
+              setReminderTime(parsed.time);
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Failed to load dashboard notification settings:", error);
+      }
+    };
+
+    void loadNotificationSettings();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (
+      !user ||
+      !reminderEnabled ||
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      !PROGRAM_SCHEDULES[activeTrack][weeklyFreq][todayIdx]
+    ) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`;
+      const todayKey = `evo_rem_fired_${user.id}_${now.toDateString()}`;
+
+      try {
+        if (
+          hhmm === reminderTime &&
+          !localStorage.getItem(todayKey) &&
+          Notification.permission === "granted"
+        ) {
+          localStorage.setItem(todayKey, "1");
+          new Notification("Time to Train Today!", {
+            body: "Your Evolution Body workout is waiting in My Profile. Let's crush it!",
+          });
+        }
+      } catch (error) {
+        console.error("Failed to trigger workout notification:", error);
+      }
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [activeTrack, reminderEnabled, reminderTime, todayIdx, user, weeklyFreq]);
+
+  const handleToggleReminder = async () => {
+    if (!user) return;
+    const nextEnabled = !reminderEnabled;
+
+    if (nextEnabled) {
+      if (typeof window === "undefined" || !("Notification" in window)) {
+        setReminderStatusMsg(
+          "Browser notifications are unavailable. Use 'Phone Alarm' to add a calendar reminder."
+        );
+        return;
+      }
+
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          setReminderStatusMsg(
+            "Allow browser notifications or use 'Phone Alarm' to add a calendar reminder."
+          );
+          return;
+        }
+        new Notification("Evolution Body Reminder Active", {
+          body: `We'll remind you at ${reminderTime} on your training days!`,
+        });
+      } catch (error) {
+        console.error("Failed to enable workout notifications:", error);
+        setReminderStatusMsg(
+          "Could not enable browser notifications. Use 'Phone Alarm' to add a calendar reminder."
+        );
+        return;
+      }
+    }
+
+    setReminderEnabled(nextEnabled);
+    setReminderStatusMsg(nextEnabled ? `Daily reminder set for ${reminderTime}` : "");
+    try {
+      localStorage.setItem(
+        `evo_reminder_${user.id}`,
+        JSON.stringify({ enabled: nextEnabled, time: reminderTime })
+      );
+    } catch (error) {
+      console.error("Failed to save workout reminder settings:", error);
+      setReminderStatusMsg("Reminder setting could not be saved on this device.");
+    }
+  };
+
+  const handleReminderTimeChange = (newTime: string) => {
+    setReminderTime(newTime);
+    if (!user) return;
+
+    try {
+      localStorage.setItem(
+        `evo_reminder_${user.id}`,
+        JSON.stringify({ enabled: reminderEnabled, time: newTime })
+      );
+    } catch (error) {
+      console.error("Failed to save workout reminder time:", error);
+      setReminderStatusMsg("Reminder time could not be saved on this device.");
+    }
+  };
+
+  const downloadCalendarReminder = (workoutTitle: string) => {
+    const [hours, minutes] = reminderTime.split(":").map(Number);
+    const start = new Date();
+    start.setHours(
+      Number.isFinite(hours) ? hours : 18,
+      Number.isFinite(minutes) ? minutes : 0,
+      0,
+      0
+    );
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const formatDate = (date: Date) =>
+      date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+
+    const calendarEvent = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Evolution Body//Workout Reminder//EN",
+      "BEGIN:VEVENT",
+      `DTSTART:${formatDate(start)}`,
+      `DTEND:${formatDate(end)}`,
+      `SUMMARY:Evolution Body - ${workoutTitle}`,
+      "DESCRIPTION:Time to complete today's workout in My Profile!",
+      "BEGIN:VALARM",
+      "TRIGGER:-PT15M",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:Workout starts in 15 minutes!",
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const blob = new Blob([calendarEvent], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "evolution-body-workout-reminder.ics";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const isMen = userGender === "men";
 
-  // Тема за Programs: Men = Сино, Women = Розово
   const programTheme = isMen
     ? {
         primaryBg: "bg-blue-600",
@@ -226,7 +456,6 @@ function DashboardContent() {
         badgeDark: "bg-pink-500/20 text-pink-300 border-pink-500/30",
       };
 
-  // Активна боја на хедерот и breadcrumb според отворениот таб
   const headerAccent =
     activeTab === "nutrition"
       ? {
@@ -368,9 +597,7 @@ function DashboardContent() {
           }
         }
 
-        if (detectedGender) {
-          setUserGender(detectedGender);
-        }
+        if (detectedGender) setUserGender(detectedGender);
 
         for (const order of data) {
           const itemsArray =
@@ -422,6 +649,74 @@ function DashboardContent() {
     return `${m}:${s < 10 ? "0" : ""}${s}`;
   }
 
+  const isAdmin =
+    isLoaded &&
+    isSignedIn &&
+    ADMIN_EMAILS.includes(user?.primaryEmailAddress?.emailAddress || "");
+
+  const ownedPrograms = ALL_PROGRAMS.filter((p) => programStatuses[p.id]);
+  const activeOwned = ownedPrograms.filter(
+    (p) =>
+      programStatuses[p.id]?.status === "completed" &&
+      !isExpired(programStatuses[p.id]?.expiresAt)
+  );
+
+  // СТРОГО ОТКЛУЧУВАЊЕ САМО НА ТОА ШТО Е ПЛАТЕНО
+  const hasBundle = activeOwned.some((p) => p.type === "both");
+
+  const unlockedTracks: ProgramTrack[] = isAdmin || hasBundle
+    ? ["beginner", "advanced", "home"]
+    : Array.from(
+        new Set(
+          activeOwned
+            .filter((p) => p.type === "training" && p.track)
+            .map((p) => p.track as ProgramTrack)
+        )
+      );
+
+  const unlockedNutritionModes: NutritionMode[] = isAdmin || hasBundle
+    ? ["cutting", "bulking", "vegan"]
+    : Array.from(
+        new Set(
+          activeOwned
+            .filter((p) => p.type === "nutrition" && p.nutritionKey)
+            .map((p) => p.nutritionKey as NutritionMode)
+        )
+      );
+
+  const hasTrainingAccess = unlockedTracks.length > 0;
+  const hasNutritionAccess = unlockedNutritionModes.length > 0;
+
+  // Автоматско синхронизирање на активниот тренинг/исхрана со платениот избор
+  useEffect(() => {
+    if (isLoadingDB) return;
+
+    if (unlockedTracks.length > 0 && !unlockedTracks.includes(activeTrack)) {
+      setActiveTrack(unlockedTracks[0]);
+    }
+    if (
+      unlockedNutritionModes.length > 0 &&
+      !unlockedNutritionModes.includes(nutritionMode)
+    ) {
+      setNutritionMode(unlockedNutritionModes[0]);
+    }
+
+    // Ако купил само Nutrition, автоматски отвори го Nutrition табот
+    const tabParam = searchParams.get("tab");
+    if (!tabParam && !hasTrainingAccess && hasNutritionAccess) {
+      setActiveTab("nutrition");
+    }
+  }, [
+    isLoadingDB,
+    unlockedTracks.join(","),
+    unlockedNutritionModes.join(","),
+    hasTrainingAccess,
+    hasNutritionAccess,
+    activeTrack,
+    nutritionMode,
+    searchParams,
+  ]);
+
   if (!isLoaded || !isSignedIn || isLoadingDB) {
     return (
       <div className="min-h-screen bg-evo-surface flex flex-col items-center justify-center">
@@ -433,31 +728,24 @@ function DashboardContent() {
     );
   }
 
-  const isAdmin = ADMIN_EMAILS.includes(user.primaryEmailAddress?.emailAddress || "");
-  const ownedPrograms = ALL_PROGRAMS.filter((p) => programStatuses[p.id]);
-
-  const activeOwned = ownedPrograms.filter(
-    (p) =>
-      programStatuses[p.id]?.status === "completed" &&
-      !isExpired(programStatuses[p.id]?.expiresAt)
-  );
-
-  const hasTrainingAccess =
-    isAdmin || activeOwned.some((p) => p.type === "training" || p.type === "both");
-  const hasNutritionAccess =
-    isAdmin || activeOwned.some((p) => p.type === "nutrition" || p.type === "both");
-
   const pendingOrders = ordersHistory.filter((o) => o.status.startsWith("pending_"));
 
-  // Weekly Schedule Calculations
-  const currentSchedule = WEEKLY_SCHEDULES[weeklyFreq];
+  // Сигурна селекција на моменталниот отклучен тренинг и исхрана
+  const safeTrack: ProgramTrack = unlockedTracks.includes(activeTrack)
+    ? activeTrack
+    : unlockedTracks[0] || "beginner";
+  const safeNutritionMode: NutritionMode = unlockedNutritionModes.includes(nutritionMode)
+    ? nutritionMode
+    : unlockedNutritionModes[0] || "cutting";
+
+  const currentSchedule = PROGRAM_SCHEDULES[safeTrack][weeklyFreq];
   const selectedDayInfo = WEEK_DAYS[selectedDayIdx];
   const nutritionDayInfo = WEEK_DAYS[nutritionDayIdx];
   const todayInfo = WEEK_DAYS[todayIdx];
   const selectedWorkout = currentSchedule[selectedDayIdx];
   const isViewingToday = selectedDayIdx === todayIdx;
 
-  const dayCheckPrefix = `${weeklyFreq}-d${selectedDayIdx}`;
+  const dayCheckPrefix = `${safeTrack}-${weeklyFreq}-d${selectedDayIdx}`;
   const completedExCount = selectedWorkout
     ? selectedWorkout.exercises.filter((ex) => checkedItems[`${dayCheckPrefix}-${ex.id}`]).length
     : 0;
@@ -469,7 +757,7 @@ function DashboardContent() {
   const completedWorkoutsThisWeek = WEEK_DAYS.filter((d) => {
     const w = currentSchedule[d.index];
     if (!w) return false;
-    return w.exercises.every((ex) => checkedItems[`${weeklyFreq}-d${d.index}-${ex.id}`]);
+    return w.exercises.every((ex) => checkedItems[`${safeTrack}-${weeklyFreq}-d${d.index}-${ex.id}`]);
   }).length;
 
   const nextWorkoutDayIdx =
@@ -477,8 +765,13 @@ function DashboardContent() {
     WEEK_DAYS.find((d) => currentSchedule[d.index] !== null)?.index ??
     0;
 
-  // Nutrition totals for selected nutrition day
-  const activeMealSlots = NUTRITION_PLANS_DATA[nutritionMode];
+  // PDF фајлови строго за платените тренинг програми
+  const unlockedTrainingPDFs = activeOwned.filter(
+    (p) => p.type === "training" || p.type === "both"
+  );
+
+  // Nutrition totals за селектираниот ден и платениот план
+  const activeMealSlots = NUTRITION_PLANS_DATA[safeNutritionMode];
   const dailyTotals = activeMealSlots.reduce(
     (acc, slot) => {
       const idx = getMealOptionIndex(nutritionDayIdx, slot.id, slot.options.length);
@@ -494,16 +787,11 @@ function DashboardContent() {
   );
 
   const mealsEatenCount = activeMealSlots.filter(
-    (slot) => checkedItems[`meal-${nutritionMode}-d${nutritionDayIdx}-${slot.id}`]
+    (slot) => checkedItems[`meal-${safeNutritionMode}-d${nutritionDayIdx}-${slot.id}`]
   ).length;
   const mealsProgressPercent = Math.round((mealsEatenCount / activeMealSlots.length) * 100);
   const totalMacroGrams = dailyTotals.protein + dailyTotals.carbs + dailyTotals.fats || 1;
 
-  // 4 табови со точно зададени бои:
-  // Programs = Сино (машко) / Розово (женско)
-  // Nutrition = Зелено
-  // 1-on-1 Coaching = Портокалово
-  // Profile & Orders = Црвено
   const navTabs: {
     id: DashboardTab;
     label: string;
@@ -516,7 +804,7 @@ function DashboardContent() {
     {
       id: "programs",
       label: "Programs",
-      sub: `${weeklyFreq} Weekly Split`,
+      sub: hasTrainingAccess ? PROGRAM_TRACK_LABELS[safeTrack] : "Locked",
       icon: Dumbbell,
       locked: !hasTrainingAccess,
       activeClass: `bg-gradient-to-r ${programTheme.primaryGradient} text-white ${programTheme.border} shadow-lg ${programTheme.shadow}`,
@@ -525,7 +813,9 @@ function DashboardContent() {
     {
       id: "nutrition",
       label: "Nutrition",
-      sub: "Meals & Macros",
+      sub: hasNutritionAccess
+        ? `${safeNutritionMode.charAt(0).toUpperCase() + safeNutritionMode.slice(1)} Plan`
+        : "Locked",
       icon: Utensils,
       locked: !hasNutritionAccess,
       activeClass:
@@ -584,7 +874,7 @@ function DashboardContent() {
                 Home
               </Link>
               <ChevronRight size={13} />
-              <span className="text-stone-600">Member Hub</span>
+              <span className="text-stone-600">My Profile</span>
               <ChevronRight size={13} />
               <span className={`font-black uppercase ${headerAccent.text}`}>
                 {TAB_LABELS[activeTab]}
@@ -607,7 +897,7 @@ function DashboardContent() {
           </span>
         </div>
 
-        {/* 2. ATHLETE HUB HEADER */}
+        {/* 2. MY PROFILE HEADER */}
         <div className="bg-stone-950 text-white rounded-3xl p-5 sm:p-7 shadow-2xl border border-stone-800 relative overflow-hidden">
           <div
             className={`absolute -right-24 -top-24 w-80 h-80 blur-[130px] rounded-full pointer-events-none transition-colors duration-500 ${headerAccent.glow}`}
@@ -634,7 +924,7 @@ function DashboardContent() {
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border transition-colors ${headerAccent.badgeDark}`}
                   >
                     <Zap size={10} />
-                    {isAdmin ? "Coach / Admin Access" : "Active Member Hub"}
+                    {isAdmin ? "Coach / Admin Access" : "My Profile"}
                   </span>
                 </div>
 
@@ -729,25 +1019,120 @@ function DashboardContent() {
                 Payment Verification Pending
               </h4>
               <p className="text-xs text-amber-800 mt-0.5">
-                You have {pendingOrders.length} order(s) under review. As soon as confirmed, your Member Hub unlocks automatically.
+                You have {pendingOrders.length} order(s) under review. As soon as confirmed, your purchased plan unlocks automatically in My Profile.
               </p>
             </div>
           </div>
         )}
 
+        {/* ACCOUNT CREATED WELCOME NOTIFICATION */}
+        {showWelcomeBanner && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <CheckCircle2 className="text-emerald-600 flex-shrink-0" size={22} />
+              <div>
+                <h4 className="font-black uppercase text-xs text-emerald-950">
+                  Account Successfully Created!
+                </h4>
+                <p className="text-xs text-emerald-800 mt-0.5">
+                  Welcome to Evolution Body, {user?.firstName || "Athlete"}. Your profile is ready.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowWelcomeBanner(false)}
+              className="text-emerald-700 hover:text-emerald-950 p-1 cursor-pointer"
+              aria-label="Dismiss"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        {/* ACTIVE PAID SUBSCRIPTION PERIOD NOTIFICATION */}
+        {activeOwned.length > 0 && (
+          <div className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                <CheckCircle2 size={20} />
+              </div>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                  Active Paid Plan
+                </p>
+                <p className="text-xs sm:text-sm font-black text-stone-950">
+                  {activeOwned.map((program) => program.name).join(" • ")}
+                </p>
+              </div>
+            </div>
+
+            {(() => {
+              const latestActive = ordersHistory.find((order) => order.status === "completed");
+              if (!latestActive) return null;
+              const daysLeft = latestActive.expires_at
+                ? Math.max(
+                    0,
+                    Math.ceil(
+                      (new Date(latestActive.expires_at).getTime() - currentTimeMs) /
+                        (1000 * 60 * 60 * 24)
+                    )
+                  )
+                : null;
+
+              return (
+                <div className="bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2 text-left sm:text-right flex-shrink-0">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-stone-500">
+                    Valid Period
+                  </p>
+                  <p className="text-xs font-black text-stone-950">
+                    {formatDate(latestActive.created_at)} — {formatDate(latestActive.expires_at)}
+                    {daysLeft !== null && (
+                      <span className="ml-1.5 text-emerald-700">({daysLeft}d left)</span>
+                    )}
+                  </p>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
         {/* ============================================================ */}
-        {/* TAB 1: PROGRAMS (BLUE FOR MEN / PINK FOR WOMEN)              */}
+        {/* TAB 1: PROGRAMS (ONLY PAID TRAINING TRACKS SHOWN)            */}
         {/* ============================================================ */}
         {activeTab === "programs" &&
           (hasTrainingAccess ? (
             <div className="space-y-6">
               <div className="bg-white border border-stone-200/90 rounded-3xl p-5 sm:p-7 shadow-sm space-y-5">
+                {/* IF USER OWNS MULTIPLE TRACKS (OR ADMIN), SHOW TRACK SWITCHER FOR OWNED TRACKS ONLY */}
+                {unlockedTracks.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-2 pb-4 border-b border-stone-100">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-stone-400 mr-1">
+                      Active Program:
+                    </span>
+                    {unlockedTracks.map((tr) => (
+                      <button
+                        key={tr}
+                        type="button"
+                        onClick={() => setActiveTrack(tr)}
+                        className={`px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                          safeTrack === tr
+                            ? `${programTheme.primaryBg} text-white shadow-sm`
+                            : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                        }`}
+                      >
+                        {PROGRAM_TRACK_LABELS[tr]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
                     <div
                       className={`inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest ${programTheme.text} mb-1`}
                     >
-                      <Trophy size={13} /> Weekly Training Schedule
+                      <Trophy size={13} /> {PROGRAM_TRACK_LABELS[safeTrack]}
                     </div>
                     <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-stone-950">
                       {isViewingToday
@@ -793,7 +1178,6 @@ function DashboardContent() {
                   </div>
                 </div>
 
-                {/* CAUTIONARY PANEL FOR 2x / 3x (SWAPPED ORDER: 2x FIRST, 3x SECOND) */}
                 {(showReducedOptions || weeklyFreq !== "4x") && (
                   <div className="bg-amber-50/90 border border-amber-300/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-3">
@@ -808,7 +1192,7 @@ function DashboardContent() {
                             : `Reduced Schedule Active (${weeklyFreq}/week)`}
                         </p>
                         <p className="text-[11px] font-medium text-amber-800 mt-0.5 leading-relaxed">
-                          Use 2x (Mon, Thu) or 3x (Mon, Wed, Fri) only during busy weeks when you cannot make all 4 sessions. Return to 4x as soon as your schedule opens up.
+                          Use 2x (Tue, Wed) or 3x (Mon, Wed, Fri) only during busy weeks when you cannot make all 4 sessions. Return to 4x as soon as your schedule opens up.
                         </p>
                       </div>
                     </div>
@@ -840,7 +1224,7 @@ function DashboardContent() {
                   </div>
                 )}
 
-                {/* 7-DAY CALENDAR STRIP (MONDAY – SUNDAY) */}
+                {/* 7-DAY CALENDAR STRIP */}
                 <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
                   {WEEK_DAYS.map((day) => {
                     const workout = currentSchedule[day.index];
@@ -849,7 +1233,7 @@ function DashboardContent() {
                     const isCompleted =
                       workout !== null &&
                       workout.exercises.every(
-                        (ex) => checkedItems[`${weeklyFreq}-d${day.index}-${ex.id}`]
+                        (ex) => checkedItems[`${safeTrack}-${weeklyFreq}-d${day.index}-${ex.id}`]
                       );
 
                     return (
@@ -925,6 +1309,71 @@ function DashboardContent() {
                 )}
               </div>
 
+              {/* TODAY'S WORKOUT REMINDER BAR */}
+              {currentSchedule[todayIdx] && (
+                <div className="bg-stone-950 text-white rounded-3xl p-4 sm:p-5 border border-stone-800 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+                        reminderEnabled
+                          ? `${programTheme.primaryBg} text-white`
+                          : "bg-stone-800 text-stone-300"
+                      }`}
+                    >
+                      {reminderEnabled ? <BellRing size={20} /> : <Bell size={20} />}
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                        Today&apos;s Training Reminder • {todayInfo.full}
+                      </p>
+                      <p className="text-xs sm:text-sm font-bold text-stone-100 mt-0.5">
+                        {dayProgressPercent === 100 && isViewingToday
+                          ? "Today's workout is already crushed! Great job."
+                          : `Don't forget: ${currentSchedule[todayIdx]?.title} is scheduled for today!`}
+                      </p>
+                      {reminderStatusMsg && (
+                        <p className="text-[11px] text-emerald-400 font-semibold mt-0.5">
+                          {reminderStatusMsg}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                    <input
+                      type="time"
+                      value={reminderTime}
+                      onChange={(event) => handleReminderTimeChange(event.target.value)}
+                      className="bg-stone-900 border border-stone-700 text-white text-xs font-black rounded-xl px-3 py-2.5 focus:outline-none focus:border-white"
+                      aria-label="Reminder time"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleToggleReminder}
+                      className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                        reminderEnabled
+                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                          : `${programTheme.primaryBg} ${programTheme.primaryHover} text-white`
+                      }`}
+                    >
+                      {reminderEnabled ? "Reminder On" : "Remind Me"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadCalendarReminder(
+                          currentSchedule[todayIdx]?.title || "Workout"
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white hover:text-stone-950 text-white text-[11px] font-black uppercase tracking-wider px-3.5 py-2.5 rounded-xl transition-all cursor-pointer"
+                      title="Add alarm reminder to your phone calendar"
+                    >
+                      <CalendarPlus size={14} /> Phone Alarm
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* WORKOUT CARD OR REST DAY CARD */}
               {selectedWorkout ? (
                 <div className="bg-white border border-stone-200/90 rounded-3xl p-5 sm:p-8 shadow-sm">
@@ -934,7 +1383,7 @@ function DashboardContent() {
                         <span
                           className={`${programTheme.softBg} ${programTheme.text} text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md`}
                         >
-                          {selectedDayInfo.full} • {weeklyFreq} Plan
+                          {selectedDayInfo.full} • {PROGRAM_TRACK_LABELS[safeTrack]}
                         </span>
                         {isViewingToday && (
                           <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md">
@@ -1185,58 +1634,50 @@ function DashboardContent() {
                 </div>
               )}
 
-              {/* DOWNLOADABLE PROGRAM PDFs */}
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-widest text-stone-500 mb-3 px-1">
-                  Your Downloadable Program PDFs
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {(ownedPrograms.length > 0 ? ownedPrograms : ALL_PROGRAMS.slice(0, 1)).map(
-                    (program) => {
-                      const ps = programStatuses[program.id];
-                      const isUnlocked =
-                        isAdmin || (ps?.status === "completed" && !isExpired(ps?.expiresAt));
-
-                      return (
-                        <div
-                          key={program.id}
-                          className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-stone-900 flex-shrink-0">
-                              <Image src={program.image} alt={program.name} fill className="object-cover" />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-[9px] font-black uppercase text-emerald-600">
-                                {isUnlocked ? "Unlocked" : "Pending"}
-                              </p>
-                              <h4 className="font-black uppercase text-xs truncate">{program.name}</h4>
-                              <p className="text-[10px] text-stone-500 truncate">{program.description}</p>
-                            </div>
+              {/* STRICTLY PAID TRAINING PDFs ONLY */}
+              {unlockedTrainingPDFs.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-stone-500 mb-3 px-1">
+                    Your Purchased Program PDF
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {unlockedTrainingPDFs.map((program) => (
+                      <div
+                        key={program.id}
+                        className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-stone-900 flex-shrink-0">
+                            <Image src={program.image} alt={program.name} fill className="object-cover" />
                           </div>
-
-                          {isUnlocked && (
-                            <a
-                              href={program.downloadPath}
-                              download
-                              className={`flex-shrink-0 inline-flex items-center gap-1.5 ${programTheme.primaryBg} ${programTheme.primaryHover} text-white text-[10px] font-black uppercase tracking-wider px-3.5 py-2.5 rounded-xl transition-all active:scale-95`}
-                            >
-                              <Download size={13} /> PDF
-                            </a>
-                          )}
+                          <div className="min-w-0">
+                            <p className="text-[9px] font-black uppercase text-emerald-600">
+                              Purchased
+                            </p>
+                            <h4 className="font-black uppercase text-xs truncate">{program.name}</h4>
+                            <p className="text-[10px] text-stone-500 truncate">{program.description}</p>
+                          </div>
                         </div>
-                      );
-                    }
-                  )}
+
+                        <a
+                          href={program.downloadPath}
+                          download
+                          className={`flex-shrink-0 inline-flex items-center gap-1.5 ${programTheme.primaryBg} ${programTheme.primaryHover} text-white text-[10px] font-black uppercase tracking-wider px-3.5 py-2.5 rounded-xl transition-all active:scale-95`}
+                        >
+                          <Download size={13} /> PDF
+                        </a>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           ) : (
             <div className="bg-white border-2 border-dashed border-stone-300 rounded-3xl p-12 text-center">
               <Lock className={`mx-auto ${programTheme.text} mb-4`} size={32} />
               <h3 className="font-black uppercase text-xl mb-2">Training Programs Locked</h3>
               <p className="text-xs text-stone-500 max-w-md mx-auto mb-6">
-                Purchase any Gym or Home Training Plan (or Complete Transformation Package) to unlock your weekly planner, checkboxes, PDFs, and exercise videos.
+                Purchase a Beginner, Advanced, or Home Training Plan (or Complete Transformation Package) to unlock your daily workouts, PDFs, and exercise videos.
               </p>
               <Link
                 href="/#programs"
@@ -1248,12 +1689,11 @@ function DashboardContent() {
           ))}
 
         {/* ============================================================ */}
-        {/* TAB 2: NUTRITION (FULL GREEN THEME — MEN & WOMEN)            */}
+        {/* TAB 2: NUTRITION (ONLY PAID NUTRITION PLAN(S) SHOWN)         */}
         {/* ============================================================ */}
         {activeTab === "nutrition" &&
           (hasNutritionAccess ? (
             <div className="space-y-6">
-              {/* TOP CONTROL CARD: MODE + 7-DAY CALENDAR + PROGRESS */}
               <div className="bg-white border border-stone-200/90 rounded-3xl p-5 sm:p-7 shadow-sm space-y-6">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div>
@@ -1262,7 +1702,7 @@ function DashboardContent() {
                     </div>
                     <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-stone-950">
                       {nutritionDayInfo.full} —{" "}
-                      <span className="text-emerald-600">{nutritionMode}</span>
+                      <span className="text-emerald-600">{safeNutritionMode} Plan</span>
                     </h2>
                     <p className="text-xs font-bold text-stone-500 mt-0.5">
                       {mealsEatenCount} of {activeMealSlots.length} meals completed ({mealsProgressPercent}%)
@@ -1270,24 +1710,31 @@ function DashboardContent() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex p-1 bg-stone-100 border border-stone-200 rounded-xl">
-                      {(["cutting", "bulking", "vegan"] as const).map((mode) => (
-                        <button
-                          key={mode}
-                          onClick={() => setNutritionMode(mode)}
-                          className={`px-3.5 py-2 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                            nutritionMode === mode
-                              ? "bg-emerald-600 text-white shadow-sm"
-                              : "text-stone-600 hover:text-stone-950"
-                          }`}
-                        >
-                          {mode}
-                        </button>
-                      ))}
-                    </div>
+                    {/* ПРИКАЖИ ПРЕКИНУВАЧ САМО АКО КОРИСНИКОТ КУПИЛ ПОВЕЌЕ ОД 1 NUTRITION ПЛАН */}
+                    {unlockedNutritionModes.length > 1 ? (
+                      <div className="inline-flex p-1 bg-stone-100 border border-stone-200 rounded-xl">
+                        {unlockedNutritionModes.map((mode) => (
+                          <button
+                            key={mode}
+                            onClick={() => setNutritionMode(mode)}
+                            className={`px-3.5 py-2 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                              safeNutritionMode === mode
+                                ? "bg-emerald-600 text-white shadow-sm"
+                                : "text-stone-600 hover:text-stone-950"
+                            }`}
+                          >
+                            {mode}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-black uppercase tracking-wider px-4 py-2.5 rounded-xl">
+                        <Check size={13} strokeWidth={3} /> {safeNutritionMode} Nutrition
+                      </span>
+                    )}
 
                     <a
-                      href={`/downloads/${nutritionMode}-plan.pdf`}
+                      href={`/downloads/${safeNutritionMode}-plan.pdf`}
                       download
                       className="inline-flex items-center gap-1.5 bg-stone-950 hover:bg-emerald-700 text-white text-[11px] font-black uppercase tracking-wider px-4 py-2.5 rounded-xl transition-all"
                     >
@@ -1296,13 +1743,13 @@ function DashboardContent() {
                   </div>
                 </div>
 
-                {/* 7-DAY NUTRITION CALENDAR (MONDAY – SUNDAY) */}
+                {/* 7-DAY NUTRITION CALENDAR */}
                 <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
                   {WEEK_DAYS.map((day) => {
                     const isToday = day.index === todayIdx;
                     const isSelected = day.index === nutritionDayIdx;
                     const allMealsDone = activeMealSlots.every(
-                      (slot) => checkedItems[`meal-${nutritionMode}-d${day.index}-${slot.id}`]
+                      (slot) => checkedItems[`meal-${safeNutritionMode}-d${day.index}-${slot.id}`]
                     );
 
                     return (
@@ -1346,7 +1793,6 @@ function DashboardContent() {
                   })}
                 </div>
 
-                {/* DAILY MEALS PROGRESS BAR */}
                 <div className="h-2.5 w-full bg-stone-100 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-emerald-600 rounded-full transition-all duration-500"
@@ -1355,7 +1801,7 @@ function DashboardContent() {
                 </div>
               </div>
 
-              {/* DAILY MACRO DASHBOARD BANNER (GREEN ACCENTS) */}
+              {/* DAILY MACRO DASHBOARD BANNER */}
               <div className="bg-stone-950 text-white rounded-3xl p-5 sm:p-7 shadow-xl border border-stone-800 relative overflow-hidden">
                 <div className="absolute -right-20 -bottom-20 w-64 h-64 bg-emerald-500/25 blur-[110px] rounded-full pointer-events-none" />
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -1432,7 +1878,7 @@ function DashboardContent() {
                 </div>
               </div>
 
-              {/* INTERACTIVE MEAL CARDS WITH STACKED INGREDIENTS (GREEN THEME) */}
+              {/* MEAL CARDS WITH STACKED INGREDIENTS */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 {activeMealSlots.map((slot) => {
                   const currentIdx = getMealOptionIndex(
@@ -1441,7 +1887,7 @@ function DashboardContent() {
                     slot.options.length
                   );
                   const meal = slot.options[currentIdx];
-                  const mealCheckKey = `meal-${nutritionMode}-d${nutritionDayIdx}-${slot.id}`;
+                  const mealCheckKey = `meal-${safeNutritionMode}-d${nutritionDayIdx}-${slot.id}`;
                   const isEaten = !!checkedItems[mealCheckKey];
 
                   const ingredientList = meal.ingredients
@@ -1462,7 +1908,6 @@ function DashboardContent() {
                           : "bg-white border-emerald-200/80 hover:border-emerald-400 shadow-sm hover:shadow-xl"
                       }`}
                     >
-                      {/* TOP HEADER BAR */}
                       <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-stone-100 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="bg-stone-950 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg flex-shrink-0">
@@ -1490,7 +1935,6 @@ function DashboardContent() {
                         </button>
                       </div>
 
-                      {/* MIDDLE BODY: MEAL TITLE + VERTICAL INGREDIENTS LIST */}
                       <div className="p-5 sm:p-6 flex-1 space-y-5">
                         <div className="flex items-start justify-between gap-3">
                           <h3
@@ -1505,7 +1949,6 @@ function DashboardContent() {
                           </span>
                         </div>
 
-                        {/* STACKED INGREDIENTS PANEL */}
                         <div className="bg-emerald-50/35 border border-emerald-200/60 rounded-2xl p-4">
                           <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700 mb-3">
                             Ingredients
@@ -1523,7 +1966,6 @@ function DashboardContent() {
                           </ul>
                         </div>
 
-                        {/* VISUAL MACRO METERS (GREEN PALETTE) */}
                         <div className="grid grid-cols-3 gap-2.5">
                           <div className="bg-emerald-50/80 border border-emerald-200/70 rounded-2xl p-3">
                             <p className="text-[9px] font-black uppercase tracking-wider text-emerald-700">
@@ -1572,7 +2014,6 @@ function DashboardContent() {
                         </div>
                       </div>
 
-                      {/* BOTTOM INTERACTIVE EATEN BUTTON */}
                       <div className="px-5 sm:px-6 pb-5">
                         <button
                           type="button"
@@ -1604,7 +2045,7 @@ function DashboardContent() {
               <Lock className="mx-auto text-emerald-600 mb-4" size={32} />
               <h3 className="font-black uppercase text-xl mb-2">Nutrition Plans Locked</h3>
               <p className="text-xs text-stone-500 max-w-md mx-auto mb-6">
-                Purchase a Bulking, Cutting, Vegan Nutrition Plan or Complete Transformation Package to unlock daily meals and instant meal swaps.
+                Purchase a Bulking, Cutting, Vegan Nutrition Plan or Complete Transformation Package to unlock your daily meals and instant meal swaps.
               </p>
               <Link
                 href="/#programs"
@@ -1640,7 +2081,7 @@ function DashboardContent() {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-black uppercase tracking-wider text-xs py-4 px-6 rounded-2xl text-center transition-all shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2"
+                className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black uppercase tracking-wider text-xs py-4 px-6 rounded-2xl text-center transition-all shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2"
               >
                 Message on WhatsApp <ExternalLink size={15} />
               </a>

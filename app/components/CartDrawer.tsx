@@ -1,6 +1,5 @@
 "use client";
 
-import { useUser, SignInButton } from "@clerk/nextjs";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -23,7 +22,6 @@ export default function CartDrawer() {
     removePromoCode,
   } = useCart();
 
-  const { isSignedIn, isLoaded } = useUser();
   const { convert } = useCurrency();
 
   const [promoInput, setPromoInput] = useState("");
@@ -229,22 +227,13 @@ export default function CartDrawer() {
               </div>
             </div>
 
-            {isLoaded &&
-              (isSignedIn ? (
-                <Link
-                  href="/checkout"
-                  onClick={closeCart}
-                  className="w-full block text-center bg-red-700 hover:bg-red-800 text-white font-black uppercase tracking-wider text-xs py-4 rounded-xl transition-all shadow-lg shadow-red-700/20"
-                >
-                  Proceed to Checkout
-                </Link>
-              ) : (
-                <SignInButton mode="modal">
-                  <button className="w-full bg-red-700 hover:bg-red-800 text-white font-black uppercase tracking-wider text-xs py-4 rounded-xl transition-all shadow-lg shadow-red-700/20 cursor-pointer">
-                    Sign In to Checkout
-                  </button>
-                </SignInButton>
-              ))}
+            <Link
+              href="/checkout"
+              onClick={closeCart}
+              className="w-full block text-center bg-red-700 hover:bg-red-800 text-white font-black uppercase tracking-wider text-xs py-4 rounded-xl transition-all shadow-lg shadow-red-700/20"
+            >
+              Proceed to Checkout
+            </Link>
           </div>
         )}
       </div>
